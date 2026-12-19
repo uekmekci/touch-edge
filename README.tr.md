@@ -141,6 +141,10 @@ Bir hata bulduysan ya da önerin varsa [Issues](https://github.com/uekmekci/touc
 
 Fikir, Mac için yapılmış Brink adlı araçtan esinlenmiştir; Touch Edge ondan bağımsız, sıfırdan yazılmış bir Windows uygulamasıdır.
 
+## Geliştiricinin diğer işleri
+
+Aynı geliştiricinin diğer uygulama ve oyunları: **[uekmekci.github.io](https://uekmekci.github.io)**
+
 ## Lisans
 
 [MIT](LICENSE). Dilediğin gibi kullanabilir, değiştirebilir ve dağıtabilirsin.

@@ -143,6 +143,10 @@ Found a bug or have an idea? Write to the [Issues](https://github.com/uekmekci/t
 
 The idea was inspired by Brink, a tool for the Mac. Touch Edge is an independent Windows app written from scratch.
 
+## More from the developer
+
+Other apps and games by the same developer: **[uekmekci.github.io](https://uekmekci.github.io)**
+
 ## License
 
 [MIT](LICENSE). Use it, change it and share it as you like.
