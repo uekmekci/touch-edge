@@ -1,7 +1,6 @@
+using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using System.Text.Json;
-using Microsoft.Win32;
 
 namespace Kenar;
 
@@ -10,16 +9,24 @@ static class Program
     [STAThread]
     static int Main(string[] arg)
     {
+        Application.SetColorMode(SystemColorMode.Dark);
         if (arg.Contains("--test")) return Hareket.Sina();
         if (arg.Contains("--tani")) return Tani(arg.LastOrDefault(a => a.EndsWith(".png")));
+
+        // İkinci kez açılırsa yeni kopya başlamaz, çalışan kopyanın ayarlar penceresi öne gelir.
+        using var ac = new EventWaitHandle(false, EventResetMode.AutoReset, "Kenar.AyarlariAc");
         using var tek = new Mutex(true, "Kenar.TekKopya", out bool ilk);
-        if (!ilk) return 0;
+        if (!ilk) { AllowSetForegroundWindow(-1); ac.Set(); return 0; }
+
         ApplicationConfiguration.Initialize();
-        Application.Run(new Uygulama());
+        var uygulama = new Uygulama(pencereAc: !arg.Contains("--arka"));   // --arka: Windows açılışında sessiz başla
+        var arayuz = SynchronizationContext.Current!;
+        ThreadPool.RegisterWaitForSingleObject(ac, (_, _) => arayuz.Post(_ => uygulama.AyarlariAc(), null), null, -1, false);
+        Application.Run(uygulama);
         return 0;
     }
 
-    /// Donanımı dokunmadan yoklar: `dotnet Kenar.dll --tani [gosterge.png]`
+    /// Donanımı dokunmadan yoklar: `dotnet Kenar.dll --tani [gosterge.png]` (yanına ayarlar penceresinin görüntüsünü de yazar)
     static int Tani(string? png)
     {
         foreach (var s in Dokunmatik.Tani()) Console.WriteLine(s);
@@ -28,49 +35,37 @@ static class Program
         Console.WriteLine(p < 0 ? "parlaklık: desteklenmiyor" : $"parlaklık: %{p}");
         if (p >= 0) { Parlaklik.Yaz(p); Thread.Sleep(300); Parlaklik.Yaz(p); Thread.Sleep(300); Console.WriteLine($"parlaklık iki kez aynı değere yazıldı, şimdi: %{Parlaklik.Oku()}"); }
         Console.WriteLine("çalan: " + (Medya.Calan().Result ?? "yok"));
-        if (png != null)
+        if (png == null) return 0;
+
+        using var b1 = Gosterge.Resim(2, "\uE767", .51, "", Gosterge.Yesil);
+        using var b2 = Gosterge.Resim(2, "\uE706", .17, "", Gosterge.Kehribar);
+        using var b3 = Gosterge.Resim(2, "\uE893", -1, "Uzun bir şarkı adı burada kesilmeli · Sanatçı", Gosterge.Yesil);
+        using var hepsi = new Bitmap(b1.Width + 40, b1.Height * 3 + 80);
+        using (var c = Graphics.FromImage(hepsi))
         {
-            using var b1 = Gosterge.Resim(2, "\uE767", .51, "", Gosterge.Yesil);
-            using var b2 = Gosterge.Resim(2, "\uE706", .17, "", Gosterge.Kehribar);
-            using var b3 = Gosterge.Resim(2, "\uE893", -1, "Uzun bir şarkı adı burada kesilmeli · Sanatçı", Gosterge.Yesil);
-            using var hepsi = new Bitmap(b1.Width + 40, b1.Height * 3 + 80);
-            using (var c = Graphics.FromImage(hepsi))
-            {
-                c.Clear(Color.FromArgb(40, 90, 80));
-                c.DrawImage(b1, 20, 20); c.DrawImage(b2, 20, 40 + b1.Height); c.DrawImage(b3, 20, 60 + b1.Height * 2);
-            }
-            hepsi.Save(png, ImageFormat.Png);
+            c.Clear(Color.FromArgb(40, 90, 80));
+            c.DrawImage(b1, 20, 20); c.DrawImage(b2, 20, 40 + b1.Height); c.DrawImage(b3, 20, 60 + b1.Height * 2);
         }
+        hepsi.Save(png, ImageFormat.Png);
+
+        ApplicationConfiguration.Initialize();
+        var ornek = new Ayar();
+        ornek.Kenarlar[0] = new Atama("Ac") { Hedef = @"C:\Windows\notepad.exe" };
+        ornek.Koseler[2] = new Atama("Ac") { Hedef = "https://github.com/uekmekci" };
+        using var pencere = new Ayarlar(ornek, () => { }) { TopMost = true };
+        pencere.Show(); pencere.Sec(0);
+        for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(30); }
+        using var goruntu = new Bitmap(pencere.ClientSize.Width, pencere.ClientSize.Height);
+        using (var c = Graphics.FromImage(goruntu)) c.CopyFromScreen(pencere.PointToScreen(Point.Empty), Point.Empty, goruntu.Size);
+        goruntu.Save(Path.ChangeExtension(png, null) + "-ayarlar.png", ImageFormat.Png);
         return 0;
     }
-}
 
-sealed class Ayar
-{
-    public bool Etkin { get; set; } = true;
-    public double KenarGenisligi { get; set; } = 0.08;
-    public double Hassasiyet { get; set; } = 1.5;
-    public string[] Koseler { get; set; } = ["Yok", "SesiKapat", "Yok", "Yok"];   // sol üst, sağ üst, sol alt, sağ alt
-
-    static string Yol => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Kenar", "ayar.json");
-
-    public static Ayar Yukle()
-    {
-        try { return JsonSerializer.Deserialize<Ayar>(File.ReadAllText(Yol)) is { Koseler.Length: 4 } a ? a : new(); }
-        catch { return new(); }
-    }
-
-    public void Kaydet()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Yol)!);
-        File.WriteAllText(Yol, JsonSerializer.Serialize(this));
-    }
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int islem);
 }
 
 sealed class Uygulama : ApplicationContext
 {
-    const string CalistirAnahtari = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
     readonly Ayar ayar = Ayar.Yukle();
     readonly Hareket hareket = new();
     readonly Gosterge gosterge = new();
@@ -78,70 +73,49 @@ sealed class Uygulama : ApplicationContext
     readonly NotifyIcon tepsi;
     readonly KancaIslevi kanca;     // alan: GC temsilciyi toplamasın
     readonly IntPtr kancaKol;
-    long sonRapor, tikYut;
-    bool yutulan;
-    double ses, parlak, adimYol;
     readonly System.Windows.Forms.Timer altZamani = new() { Interval = 80 };   // pencere geçişinde Alt'ı bırakmak için
-    bool altBasili;
+    Ayarlar? pencere;
+    long sonRapor, tikYut;
+    bool yutulan, altBasili;
+    double ses, parlak, adimYol;
 
-    public Uygulama()
+    public Uygulama(bool pencereAc)
     {
         hareket.KenarGenisligi = ayar.KenarGenisligi;
-        hareket.Basladi += yan =>
-        {
-            adimYol = 0;
-            if (yan == Yan.Sag) ses = Ses.Duzey;
-            else if (yan == Yan.Sol) parlak = Parlaklik.Oku() / 100.0;
-        };
+        hareket.Basladi += Basladi;
         hareket.Kaydi += Kaydi;
+        hareket.KoseCiftDokunus += k => Yap(ayar.Koseler[k]);
         // Parmak kalkınca (ya da raporlar kesilince) Alt bırakılır: seçilen pencere öne gelir, Alt asla basılı kalmaz.
         altZamani.Tick += (_, _) =>
         {
             if (hareket.Kilit && Environment.TickCount64 - sonRapor < 200) return;
             Medya.Bas(Medya.Alt, birak: true); altBasili = false; altZamani.Stop();
         };
-        hareket.KoseCiftDokunus += k => Yap(ayar.Koseler[k]);
 
         girdi = new Girdi(Rapor);
         kanca = Kanca;
         kancaKol = SetWindowsHookEx(14 /* WH_MOUSE_LL */, kanca, GetModuleHandle(null), 0);
 
         var menu = new ContextMenuStrip();
-        var etkin = new ToolStripMenuItem("Etkin") { Checked = ayar.Etkin, CheckOnClick = true };
+        menu.Items.Add("Ayarlar…", null, (_, _) => AyarlariAc());
+        var etkin = new ToolStripMenuItem("Hareketler etkin") { CheckOnClick = true };
         etkin.Click += (_, _) => { ayar.Etkin = etkin.Checked; ayar.Kaydet(); };
+        menu.Opening += (_, _) => etkin.Checked = ayar.Etkin;
         menu.Items.Add(etkin);
-        menu.Items.Add(new ToolStripSeparator());
-
-        (string, string)[] eylemler = [("Yok", "Hiçbiri"), ("SesiKapat", "Sesi kapat / aç"), ("OynatDuraklat", "Oynat / Duraklat"), ("Sonraki", "Sonraki parça"), ("Onceki", "Önceki parça")];
-        var koseler = new ToolStripMenuItem("Köşeye çift dokunma");
-        string[] koseAdlari = ["Sol üst", "Sağ üst", "Sol alt", "Sağ alt"];
-        for (int i = 0; i < 4; i++) { int k = i; koseler.DropDownItems.Add(Secim(koseAdlari[k], eylemler, () => ayar.Koseler[k], v => ayar.Koseler[k] = v)); }
-        menu.Items.Add(koseler);
-        menu.Items.Add(Secim("Kenar genişliği", [(0.05, "Dar"), (0.08, "Orta"), (0.12, "Geniş")], () => ayar.KenarGenisligi, v => hareket.KenarGenisligi = ayar.KenarGenisligi = v));
-        menu.Items.Add(Secim("Hassasiyet", [(1.0, "1×"), (1.5, "1,5×"), (2.0, "2×"), (3.0, "3×")], () => ayar.Hassasiyet, v => ayar.Hassasiyet = v));
-        menu.Items.Add(new ToolStripSeparator());
-
-        var baslat = new ToolStripMenuItem("Windows ile başlat") { CheckOnClick = true };
-        using (var a = Registry.CurrentUser.OpenSubKey(CalistirAnahtari)) baslat.Checked = a?.GetValue("Kenar") != null;
-        baslat.Click += (_, _) =>
-        {
-            using var a = Registry.CurrentUser.CreateSubKey(CalistirAnahtari);
-            if (baslat.Checked) a.SetValue("Kenar", $"\"{Environment.ProcessPath}\""); else a.DeleteValue("Kenar", false);
-        };
-        menu.Items.Add(baslat);
         menu.Items.Add("Çıkış", null, (_, _) => { tepsi!.Visible = false; UnhookWindowsHookEx(kancaKol); ExitThread(); });
 
         tepsi = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Kenar", ContextMenuStrip = menu, Visible = true };
-        tepsi.ShowBalloonTip(4000, "Kenar çalışıyor", "Sağ kenar: ses · Sol kenar: parlaklık · Alt kenar: parça değiştir · Üst kenar: pencere değiştir. Ayarlar için bu simgeye sağ tıkla.", ToolTipIcon.None);
+        tepsi.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) AyarlariAc(); };
+        if (pencereAc) AyarlariAc();
     }
 
-    ToolStripMenuItem Secim<T>(string baslik, (T Deger, string Ad)[] secenekler, Func<T> al, Action<T> koy)
+    public void AyarlariAc()
     {
-        var ust = new ToolStripMenuItem(baslik);
-        foreach (var (deger, ad) in secenekler)
-            ust.DropDownItems.Add(new ToolStripMenuItem(ad, null, (_, _) => { koy(deger); ayar.Kaydet(); }) { Tag = deger });
-        ust.DropDownOpening += (_, _) => { foreach (ToolStripMenuItem m in ust.DropDownItems) m.Checked = Equals(m.Tag, al()); };
-        return ust;
+        if (pencere == null || pencere.IsDisposed)
+            pencere = new Ayarlar(ayar, () => { hareket.KenarGenisligi = ayar.KenarGenisligi; ayar.Kaydet(); });
+        pencere.Show();
+        if (pencere.WindowState == FormWindowState.Minimized) pencere.WindowState = FormWindowState.Normal;
+        pencere.Activate();
     }
 
     void Rapor(IntPtr lParam)
@@ -156,22 +130,42 @@ sealed class Uygulama : ApplicationContext
         if (kilitliydi && !t.Var) tikYut = ms + 300;    // kenardaki dokunuşun ürettiği "dokun-tıkla" imlecin altına gitmesin
     }
 
+    void Basladi(Yan yan)
+    {
+        adimYol = 0;
+        var a = ayar.Kenarlar[(int)yan - 1];
+        switch (a.Eylem)
+        {
+            case "Ses": ses = Ses.Duzey; break;
+            case "Parlaklik": parlak = Parlaklik.Oku() / 100.0; break;
+            case "Parca" or "Pencere": break;
+            default: Yap(a); break;         // tek seferlik eylem: kaydırma başlarken bir kez
+        }
+    }
+
+    /// yol: kenar boyunca, yukarı ya da sağa artı.
     void Kaydi(Yan yan, double yol)
     {
         yol *= ayar.Hassasiyet;
-        switch (yan)
+        switch (ayar.Kenarlar[(int)yan - 1].Eylem)
         {
-            case Yan.Sag:
+            case "Ses":
                 ses = Math.Clamp(ses + yol, 0, 1);
                 Ses.Duzey = (float)ses;
                 gosterge.Goster(ses == 0 ? "\uE74F" : "\uE767", ses, "", Gosterge.Yesil);
                 break;
-            case Yan.Sol when parlak >= 0:
+            case "Parlaklik" when parlak >= 0:
                 parlak = Math.Clamp(parlak + yol, 0, 1);
                 Parlaklik.Yaz((int)Math.Round(parlak * 100));
                 gosterge.Goster("\uE706", parlak, "", Gosterge.Kehribar);
                 break;
-            case Yan.Ust:       // Alt+Tab'ı parmakla sür: sağa sonraki, sola önceki pencere
+            case "Parca":
+                adimYol += yol;
+                if (Math.Abs(adimYol) < 0.3) break;
+                Yap(new Atama(adimYol > 0 ? "Sonraki" : "Onceki"));
+                adimYol = 0;
+                break;
+            case "Pencere":     // Alt+Tab'ı parmakla sür: ileri sonraki, geri önceki pencere
                 adimYol += yol;
                 if (Math.Abs(adimYol) < 0.15) break;
                 if (!altBasili) { altBasili = true; Medya.Bas(Medya.Alt); altZamani.Start(); }
@@ -180,18 +174,12 @@ sealed class Uygulama : ApplicationContext
                 if (adimYol < 0) Medya.Bas(Medya.Shift, birak: true);
                 adimYol = 0;
                 break;
-            case Yan.Alt:
-                adimYol += yol;
-                if (Math.Abs(adimYol) < 0.3) break;
-                Yap(adimYol > 0 ? "Sonraki" : "Onceki");
-                adimYol = 0;
-                break;
         }
     }
 
-    void Yap(string eylem)
+    void Yap(Atama a)
     {
-        switch (eylem)
+        switch (a.Eylem)
         {
             case "SesiKapat":
                 bool s = Ses.Sessiz = !Ses.Sessiz;
@@ -200,6 +188,15 @@ sealed class Uygulama : ApplicationContext
             case "OynatDuraklat": Medya.Tus(Medya.OynatDuraklat); gosterge.Goster("\uE768", -1, "Oynat / Duraklat", Gosterge.Yesil); break;
             case "Sonraki": Medya.Tus(Medya.Sonraki); CalaniGoster("\uE893", "Sonraki parça"); break;
             case "Onceki": Medya.Tus(Medya.Onceki); CalaniGoster("\uE892", "Önceki parça"); break;
+            case "Ac":
+                // Kabuk açar: exe, kısayol, belge ya da bağlantı fark etmez.
+                try
+                {
+                    Process.Start(new ProcessStartInfo(a.Hedef.Trim().Trim('"')) { UseShellExecute = true });
+                    gosterge.Goster("\uE8A7", -1, a.Kisa(), Gosterge.Yesil);
+                }
+                catch { gosterge.Goster("\uE783", -1, "Açılamadı: " + a.Kisa(), Gosterge.Kehribar); }
+                break;
         }
     }
 
