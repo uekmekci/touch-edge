@@ -2,11 +2,10 @@
 
 Windows için touchpad kenar hareketleri. Sistem tepsisinde çalışır.
 
-- Sağ kenar: ses
-- Sol kenar: ekran parlaklığı (harici monitörde DDC/CI)
-- Alt kenar: sonraki / önceki parça
-- Üst kenar: pencere değiştir (Alt+Tab)
-- Köşeye çift dokunma: atanabilir eylem
+Dört kenara ve dört köşeye ayarlar penceresinden eylem atanır (tepsi simgesine tıkla ya da programı yeniden aç):
+
+- Kenarlar (kaydırma): ses, ekran parlaklığı, parça değiştir, pencere değiştir
+- Kenar ve köşeler (tek seferlik): sesi kapat, oynat/duraklat, sonraki/önceki parça, program ya da bağlantı aç
 
 Precision Touchpad ve .NET 11 gerekir.
 
