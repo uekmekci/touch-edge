@@ -1,4 +1,3 @@
-using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -81,18 +80,26 @@ sealed class Uygulama : ApplicationContext
     readonly IntPtr kancaKol;
     long sonRapor, tikYut;
     bool yutulan;
-    double ses, parlak, medyaYol;
+    double ses, parlak, adimYol;
+    readonly System.Windows.Forms.Timer altZamani = new() { Interval = 80 };   // pencere geçişinde Alt'ı bırakmak için
+    bool altBasili;
 
     public Uygulama()
     {
         hareket.KenarGenisligi = ayar.KenarGenisligi;
         hareket.Basladi += yan =>
         {
-            medyaYol = 0;
+            adimYol = 0;
             if (yan == Yan.Sag) ses = Ses.Duzey;
             else if (yan == Yan.Sol) parlak = Parlaklik.Oku() / 100.0;
         };
         hareket.Kaydi += Kaydi;
+        // Parmak kalkınca (ya da raporlar kesilince) Alt bırakılır: seçilen pencere öne gelir, Alt asla basılı kalmaz.
+        altZamani.Tick += (_, _) =>
+        {
+            if (hareket.Kilit && Environment.TickCount64 - sonRapor < 200) return;
+            Medya.Bas(Medya.Alt, birak: true); altBasili = false; altZamani.Stop();
+        };
         hareket.KoseCiftDokunus += k => Yap(ayar.Koseler[k]);
 
         girdi = new Girdi(Rapor);
@@ -124,8 +131,8 @@ sealed class Uygulama : ApplicationContext
         menu.Items.Add(baslat);
         menu.Items.Add("Çıkış", null, (_, _) => { tepsi!.Visible = false; UnhookWindowsHookEx(kancaKol); ExitThread(); });
 
-        tepsi = new NotifyIcon { Icon = Simge(), Text = "Kenar", ContextMenuStrip = menu, Visible = true };
-        tepsi.ShowBalloonTip(4000, "Kenar çalışıyor", "Sağ kenar: ses · Sol kenar: parlaklık · Alt kenar: parça değiştir. Ayarlar için bu simgeye sağ tıkla.", ToolTipIcon.None);
+        tepsi = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Kenar", ContextMenuStrip = menu, Visible = true };
+        tepsi.ShowBalloonTip(4000, "Kenar çalışıyor", "Sağ kenar: ses · Sol kenar: parlaklık · Alt kenar: parça değiştir · Üst kenar: pencere değiştir. Ayarlar için bu simgeye sağ tıkla.", ToolTipIcon.None);
     }
 
     ToolStripMenuItem Secim<T>(string baslik, (T Deger, string Ad)[] secenekler, Func<T> al, Action<T> koy)
@@ -164,11 +171,20 @@ sealed class Uygulama : ApplicationContext
                 Parlaklik.Yaz((int)Math.Round(parlak * 100));
                 gosterge.Goster("\uE706", parlak, "", Gosterge.Kehribar);
                 break;
+            case Yan.Ust:       // Alt+Tab'ı parmakla sür: sağa sonraki, sola önceki pencere
+                adimYol += yol;
+                if (Math.Abs(adimYol) < 0.15) break;
+                if (!altBasili) { altBasili = true; Medya.Bas(Medya.Alt); altZamani.Start(); }
+                if (adimYol < 0) Medya.Bas(Medya.Shift);
+                Medya.Tus(Medya.Tab);
+                if (adimYol < 0) Medya.Bas(Medya.Shift, birak: true);
+                adimYol = 0;
+                break;
             case Yan.Alt:
-                medyaYol += yol;
-                if (Math.Abs(medyaYol) < 0.3) break;
-                Yap(medyaYol > 0 ? "Sonraki" : "Onceki");
-                medyaYol = 0;
+                adimYol += yol;
+                if (Math.Abs(adimYol) < 0.3) break;
+                Yap(adimYol > 0 ? "Sonraki" : "Onceki");
+                adimYol = 0;
                 break;
         }
     }
@@ -205,20 +221,6 @@ sealed class Uygulama : ApplicationContext
             if (m is 0x200 or 0x20A or 0x20E && hareket.Kilit && ms - sonRapor < 200) return 1;
         }
         return CallNextHookEx(0, kod, w, l);
-    }
-
-    static Icon Simge()
-    {
-        using var b = new Bitmap(32, 32);
-        using (var c = Graphics.FromImage(b))
-        using (var kalem = new Pen(Gosterge.Yesil, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-        using (var govde = new SolidBrush(Color.FromArgb(40, 46, 44)))
-        {
-            c.SmoothingMode = SmoothingMode.AntiAlias;
-            c.FillRectangle(govde, 2, 6, 28, 20);
-            c.DrawLine(kalem, 27, 10, 27, 22);
-        }
-        return Icon.FromHandle(b.GetHicon());
     }
 
     sealed class Girdi : NativeWindow

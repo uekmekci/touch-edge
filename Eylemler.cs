@@ -138,9 +138,10 @@ static class Parlaklik
 
 static class Medya
 {
-    public const byte Sonraki = 0xB0, Onceki = 0xB1, OynatDuraklat = 0xB3;
+    public const byte Sonraki = 0xB0, Onceki = 0xB1, OynatDuraklat = 0xB3, Alt = 0x12, Shift = 0x10, Tab = 0x09;
 
-    public static void Tus(byte vk) { keybd_event(vk, 0, 0, 0); keybd_event(vk, 0, 2, 0); }
+    public static void Bas(byte vk, bool birak = false) => keybd_event(vk, 0, birak ? 2 : 0, 0);
+    public static void Tus(byte vk) { Bas(vk); Bas(vk, true); }
 
     public static async Task<string?> Calan()
     {
