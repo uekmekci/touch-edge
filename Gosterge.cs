@@ -7,6 +7,8 @@ namespace Kenar;
 /// Ekranın üstünde beliren hap biçimli gösterge. Tıklamayı geçirir, odağı almaz.
 sealed class Gosterge : Form
 {
+    /// Windows 10'da Segoe Fluent Icons yok; aynı kodları taşıyan MDL2'ye düş.
+    public static readonly string SimgeYazisi = new Font("Segoe Fluent Icons", 10).Name == "Segoe Fluent Icons" ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
     public static readonly Color Yesil = Color.FromArgb(70, 230, 170), Kehribar = Color.FromArgb(255, 170, 60);
 
     readonly System.Windows.Forms.Timer zaman = new() { Interval = 30 };
@@ -77,8 +79,8 @@ sealed class Gosterge : Form
         }
 
         using var orta = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        using var simgeYazi = new Font("Segoe Fluent Icons", 20 * o, GraphicsUnit.Pixel);
-        using var metin = new Font("Segoe UI Variable Display", 15 * o, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var simgeYazi = new Font(SimgeYazisi, 20 * o, GraphicsUnit.Pixel);
+        using var metin = new Font("Segoe UI Semibold", 15 * o, GraphicsUnit.Pixel);
         using var boya = new SolidBrush(renk);
         c.DrawString(simge, simgeYazi, boya, new RectangleF(10 * o, 1 * o, 40 * o, y), orta);
 

@@ -1,174 +1,259 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Kenar;
 
-/// Ayarlar penceresi: solda touchpad çizimi (bölgeye tıkla), sağda seçili bölgenin eylemi.
-/// Her değişiklik anında kaydedilir; "Tamam" düğmesi yok.
+/// Ayarlar penceresi. Tek yüzeye çizilir: solda touchpad (bölge seç), sağda o bölgenin eylem listesi.
+/// Her değişiklik anında kaydedilir. Ölçüler 96 dpi içindir; çizimde ve tıklamada Olcek uygulanır.
 sealed class Ayarlar : Form
 {
     const string CalistirAnahtari = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const float Genislik = 800, Yukseklik = 468, SatirY = 104, SatirAdim = 38;
     static readonly string[] Adlar = ["Sol kenar", "Sağ kenar", "Üst kenar", "Alt kenar", "Sol üst köşe", "Sağ üst köşe", "Sol alt köşe", "Sağ alt köşe"];
-    static readonly Color Zemin = Color.FromArgb(20, 24, 23), Soluk = Color.FromArgb(150, 162, 157);
-
-    sealed record Secenek<T>(T Deger, string Ad) { public override string ToString() => Ad; }
-    sealed class Tuval : Panel { public Tuval() { DoubleBuffered = true; } }
+    static readonly Color Zemin = Color.FromArgb(15, 18, 17), Kutu = Color.FromArgb(32, 37, 35), Soluk = Color.FromArgb(128, 139, 135), Acik = Color.FromArgb(196, 204, 200);
+    static readonly RectangleF Govde = new(86, 64, 300, 190), Liste = new(476, 0, 288, 34);
+    static readonly Font Baslik = new("Segoe UI Semibold", 22, GraphicsUnit.Pixel), Metin = new("Segoe UI", 13.5f, GraphicsUnit.Pixel),
+        Kalin = new("Segoe UI Semibold", 12.5f, GraphicsUnit.Pixel), Kucuk = new("Segoe UI", 11.5f, GraphicsUnit.Pixel), Simge = new(Gosterge.SimgeYazisi, 16, GraphicsUnit.Pixel);
+    static readonly StringFormat Sol = new() { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap },
+        Orta = new(Sol) { Alignment = StringAlignment.Center }, Sag = new(Sol) { Alignment = StringAlignment.Far };
 
     readonly Ayar ayar;
     readonly Action degisti;
-    readonly Tuval pad = new() { Location = new(12, 12), Size = new(440, 316) };
-    readonly Label baslik = new() { Location = new(468, 16), AutoSize = true, Font = new Font("Segoe UI Variable Display", 15, FontStyle.Bold) };
-    readonly Label ipucu = new() { Location = new(471, 50), AutoSize = true, ForeColor = Soluk };
-    readonly ComboBox eylem = new() { Location = new(470, 82), Width = 270, DropDownStyle = ComboBoxStyle.DropDownList };
-    readonly Label hedefEtiket = new() { Location = new(471, 122), AutoSize = true, ForeColor = Soluk, Text = "Program, dosya ya da bağlantı" };
-    readonly TextBox hedef = new() { Location = new(470, 144), Width = 186, PlaceholderText = "C:\\...\\program.exe ya da https://..." };
-    readonly Button gozat = new() { Location = new(662, 143), Size = new(78, 27), Text = "Gözat…" };
-    int secili = 1, uzerinde = -1;
-    bool dolduruluyor;
+    readonly TextBox hedef = new() { BorderStyle = BorderStyle.None, BackColor = Kutu, ForeColor = Color.White, PlaceholderText = "Program yolu ya da https://…" };
+    readonly List<(RectangleF Alan, Action Tikla)> alanlar = new();     // her çizimde yeniden kurulur
+    PointF fare = new(-1, -1);
+    int secili = 1, ustundeki = -1;
+    bool baslat, dolduruluyor;
 
-    Atama Atanan(int i) => i < 4 ? ayar.Kenarlar[i] : ayar.Koseler[i - 4];
     float Olcek => DeviceDpi / 96f;
+    Atama Atanan(int i) => i < 4 ? ayar.Kenarlar[i] : ayar.Koseler[i - 4];
+    (string Kod, string Ad, string Simge, char Yer)[] Secenekler => Array.FindAll(Eylem.Hepsi, e => e.Yer == 'H' || e.Yer == (secili < 4 ? 'K' : 'O'));
 
     public Ayarlar(Ayar ayar, Action degisti)
     {
         this.ayar = ayar; this.degisti = degisti;
         Text = "Kenar"; Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        ClientSize = new Size(756, 340);
-        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Zemin; ForeColor = Color.White; Font = new Font("Segoe UI", 9.5f);
-
-        var cizgi = new Label { Location = new(470, 190), Size = new(270, 1), BackColor = Color.FromArgb(52, 60, 57) };
-        var hassasiyet = Liste(206, "Hassasiyet", [(1.0, "Düşük"), (1.5, "Orta"), (2.0, "Yüksek"), (3.0, "Çok yüksek")], ayar.Hassasiyet, v => ayar.Hassasiyet = v);
-        var genislik = Liste(240, "Kenar genişliği", [(0.05, "Dar"), (0.08, "Orta"), (0.12, "Geniş")], ayar.KenarGenisligi, v => ayar.KenarGenisligi = v);
-
-        var etkin = new CheckBox { Location = new(472, 280), AutoSize = true, Text = "Hareketler etkin", Checked = ayar.Etkin };
-        etkin.CheckedChanged += (_, _) => { ayar.Etkin = etkin.Checked; degisti(); };
-        var baslat = new CheckBox { Location = new(472, 306), AutoSize = true, Text = "Windows ile başlat" };
-        using (var a = Registry.CurrentUser.OpenSubKey(CalistirAnahtari)) baslat.Checked = a?.GetValue("Kenar") != null;
-        baslat.CheckedChanged += (_, _) =>
-        {
-            using var a = Registry.CurrentUser.CreateSubKey(CalistirAnahtari);
-            if (baslat.Checked) a.SetValue("Kenar", $"\"{Environment.ProcessPath}\" --arka"); else a.DeleteValue("Kenar", false);
-        };
-
-        eylem.SelectedIndexChanged += (_, _) =>
-        {
-            if (dolduruluyor || eylem.SelectedItem is not Secenek<string> s) return;
-            Atanan(secili).Eylem = s.Deger;
-            HedefiGoster(); degisti(); pad.Invalidate();
-        };
-        hedef.TextChanged += (_, _) => { if (!dolduruluyor) { Atanan(secili).Hedef = hedef.Text; degisti(); pad.Invalidate(); } };
-        gozat.Click += (_, _) =>
-        {
-            using var d = new OpenFileDialog { Title = "Açılacak programı ya da dosyayı seç", Filter = "Programlar ve kısayollar|*.exe;*.lnk;*.bat;*.cmd|Tüm dosyalar|*.*", DereferenceLinks = false };
-            if (d.ShowDialog(this) == DialogResult.OK) hedef.Text = d.FileName;
-        };
-
-        pad.Paint += (_, e) => Ciz(e.Graphics);
-        pad.MouseMove += (_, e) => { int i = Bul(e.Location); if (i != uzerinde) { uzerinde = i; pad.Cursor = i < 0 ? Cursors.Default : Cursors.Hand; pad.Invalidate(); } };
-        pad.MouseLeave += (_, _) => { uzerinde = -1; pad.Invalidate(); };
-        pad.MouseDown += (_, e) => { int i = Bul(e.Location); if (i >= 0) Sec(i); };
-
-        Controls.AddRange([pad, baslik, ipucu, eylem, hedefEtiket, hedef, gozat, cizgi, .. hassasiyet, .. genislik, etkin, baslat]);
-        // Denetimler eklendikten sonra: konumlar 96 dpi için yazıldı, WinForms ekran ölçeğine göre büyütsün.
-        AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi;
+        FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.Manual;
+        BackColor = Zemin; Font = new Font("Segoe UI", 9.5f); DoubleBuffered = true;
+        using (var a = Registry.CurrentUser.OpenSubKey(CalistirAnahtari)) baslat = a?.GetValue("Kenar") != null;
+        hedef.TextChanged += (_, _) => { if (!dolduruluyor) { Atanan(secili).Hedef = hedef.Text; degisti(); Invalidate(); } };
+        Controls.Add(hedef);
         Sec(secili);
     }
 
-    Control[] Liste<T>(int y, string ad, (T, string)[] secenekler, T simdiki, Action<T> koy)
+    protected override void OnHandleCreated(EventArgs e)
     {
-        var etiket = new Label { Location = new(471, y + 4), AutoSize = true, Text = ad, ForeColor = Soluk };
-        var kutu = new ComboBox { Location = new(590, y), Width = 150, DropDownStyle = ComboBoxStyle.DropDownList };
-        foreach (var (deger, metin) in secenekler) kutu.Items.Add(new Secenek<T>(deger, metin));
-        kutu.SelectedIndex = Math.Max(0, Array.FindIndex(secenekler, s => Equals(s.Item1, simdiki)));
-        kutu.SelectedIndexChanged += (_, _) => { koy(((Secenek<T>)kutu.SelectedItem!).Deger); degisti(); };
-        return [etiket, kutu];
+        base.OnHandleCreated(e);
+        int renk = Zemin.R | Zemin.G << 8 | Zemin.B << 16;      // başlık çubuğu zeminle aynı renk: tek parça yüzey
+        DwmSetWindowAttribute(Handle, 35 /* DWMWA_CAPTION_COLOR */, ref renk, 4);
     }
+
+    protected override void OnLoad(EventArgs e) { base.OnLoad(e); Boyutla(); CenterToScreen(); }
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Boyutla(); }
+    void Boyutla() { ClientSize = new Size((int)(Genislik * Olcek), (int)(Yukseklik * Olcek)); Yerlestir(); Invalidate(); }
 
     public void Sec(int i)
     {
         secili = i; dolduruluyor = true;
-        baslik.Text = Adlar[i];
-        ipucu.Text = i < 4 ? "Kenar boyunca tek parmakla kaydır" : "Köşeye iki kez dokun";
-        eylem.Items.Clear();
-        foreach (var e in Eylem.Hepsi) if (i < 4 || !e.Surekli) eylem.Items.Add(new Secenek<string>(e.Kod, e.Ad));
-        eylem.SelectedItem = eylem.Items.Cast<Secenek<string>>().FirstOrDefault(s => s.Deger == Atanan(i).Eylem) ?? eylem.Items[0];
         hedef.Text = Atanan(i).Hedef;
         dolduruluyor = false;
-        HedefiGoster(); pad.Invalidate();
+        Yerlestir(); Invalidate();
     }
 
-    void HedefiGoster() => hedefEtiket.Visible = hedef.Visible = gozat.Visible = Atanan(secili).Eylem == "Ac";
+    RectangleF HedefKutusu => Liste with { Y = SatirY + Secenekler.Length * SatirAdim + 2, Height = 36 };
 
-    // Çizim ölçüleri 96 dpi içindir; Olcek ile çarpılır.
-    static readonly RectangleF Govde = new(70, 58, 300, 200);
+    /// Metin kutusu tek gerçek denetim: listenin altındaki çizilmiş kutunun içine oturtulur.
+    void Yerlestir()
+    {
+        hedef.Visible = Atanan(secili).Eylem == "Ac";
+        var k = HedefKutusu; float o = Olcek;
+        hedef.SetBounds((int)((k.X + 12) * o), (int)(k.Y * o + (k.Height * o - hedef.PreferredHeight) / 2), (int)((k.Width - 52) * o), hedef.PreferredHeight);
+    }
+
+    void Gozat()
+    {
+        using var d = new OpenFileDialog { Title = "Açılacak programı ya da dosyayı seç", Filter = "Programlar ve kısayollar|*.exe;*.lnk;*.bat;*.cmd|Tüm dosyalar|*.*", DereferenceLinks = false };
+        if (d.ShowDialog(this) == DialogResult.OK) hedef.Text = d.FileName;
+    }
+
+    void BaslatDegistir()
+    {
+        baslat = !baslat;
+        using var a = Registry.CurrentUser.CreateSubKey(CalistirAnahtari);
+        if (baslat) a.SetValue("Kenar", $"\"{Environment.ProcessPath}\" --arka"); else a.DeleteValue("Kenar", false);
+    }
+
+    // ---- fare ve klavye ----
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        fare = new PointF(e.X / Olcek, e.Y / Olcek);
+        int i = alanlar.FindLastIndex(a => a.Alan.Contains(fare));
+        if (i == ustundeki) return;
+        ustundeki = i; Cursor = i < 0 ? Cursors.Default : Cursors.Hand; Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e) { fare = new(-1, -1); ustundeki = -1; Invalidate(); }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        ActiveControl = null;
+        int i = alanlar.FindLastIndex(a => a.Alan.Contains(fare));
+        if (i >= 0) { alanlar[i].Tikla(); Invalidate(); }
+    }
+
+    /// Sol/sağ ok: bölge değiştir. Yukarı/aşağı ok: eylem değiştir. Metin kutusundayken oklar yazıya aittir.
+    protected override bool ProcessCmdKey(ref Message msg, Keys tus)
+    {
+        if (hedef.Focused && tus != Keys.Escape) return base.ProcessCmdKey(ref msg, tus);
+        var s = Secenekler; int k = Array.FindIndex(s, e => e.Kod == Atanan(secili).Eylem);
+        switch (tus)
+        {
+            case Keys.Left: Sec((secili + 7) % 8); return true;
+            case Keys.Right: Sec((secili + 1) % 8); return true;
+            case Keys.Up or Keys.Down: EylemSec(s[Math.Clamp(k + (tus == Keys.Down ? 1 : -1), 0, s.Length - 1)].Kod); return true;
+            case Keys.Escape: Close(); return true;
+        }
+        return base.ProcessCmdKey(ref msg, tus);
+    }
+
+    void EylemSec(string kod) { Atanan(secili).Eylem = kod; degisti(); Yerlestir(); Invalidate(); }
+
+    // ---- çizim ----
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+        g.ScaleTransform(Olcek, Olcek);
+        alanlar.Clear();
+        PedCiz(g); GenelCiz(g); ListeCiz(g);
+    }
 
     static RectangleF Bolge(int i)
     {
         var p = Govde;
         return i switch
         {
-            0 => new(p.X + 9, p.Y + 54, 12, p.Height - 108),
-            1 => new(p.Right - 21, p.Y + 54, 12, p.Height - 108),
-            2 => new(p.X + 54, p.Y + 9, p.Width - 108, 12),
-            3 => new(p.X + 54, p.Bottom - 21, p.Width - 108, 12),
-            _ => new(i % 2 == 0 ? p.X + 9 : p.Right - 41, i < 6 ? p.Y + 9 : p.Bottom - 41, 32, 32),
+            0 => new(p.X + 12, p.Y + 46, 4, p.Height - 92),
+            1 => new(p.Right - 16, p.Y + 46, 4, p.Height - 92),
+            2 => new(p.X + 46, p.Y + 12, p.Width - 92, 4),
+            3 => new(p.X + 46, p.Bottom - 16, p.Width - 92, 4),
+            _ => new(i % 2 == 0 ? p.X + 9 : p.Right - 19, i < 6 ? p.Y + 9 : p.Bottom - 19, 10, 10),
         };
     }
 
-    int Bul(Point fare)
+    void PedCiz(Graphics g)
     {
-        var n = new PointF(fare.X / Olcek, fare.Y / Olcek);
-        for (int i = 7; i >= 0; i--) { var r = Bolge(i); r.Inflate(9, 9); if (r.Contains(n)) return i; }
-        return -1;
-    }
-
-    void Ciz(Graphics g)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-        g.Clear(Zemin);
-        g.ScaleTransform(Olcek, Olcek);
-
-        using (var govde = Yuvarlak(Govde, 22))
-        using (var dolgu = new LinearGradientBrush(new PointF(0, Govde.Y), new PointF(0, Govde.Bottom), Color.FromArgb(46, 54, 51), Color.FromArgb(27, 32, 30)))
-        using (var kenar = new Pen(Color.FromArgb(70, 255, 255, 255)))
+        using (var yol = Yuvarlak(Govde, 24))
+        using (var ic = new SolidBrush(Beyaz(8)))
+        using (var cizgi = new Pen(Beyaz(44), 1.2f))
         {
-            g.FillPath(dolgu, govde); g.DrawPath(kenar, govde);
+            g.FillPath(ic, yol); g.DrawPath(cizgi, yol);
         }
 
-        using var orta = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-        using var sol = new StringFormat(orta) { Alignment = StringAlignment.Near };
-        using var sag = new StringFormat(orta) { Alignment = StringAlignment.Far };
-        using var yazi = new Font("Segoe UI", 12, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var kucuk = new Font("Segoe UI", 11, GraphicsUnit.Pixel);
-        using (var b = new SolidBrush(Color.FromArgb(90, 100, 96)))
-            g.DrawString("Ayarlamak için bir kenara\nya da köşeye tıkla", kucuk, b, Govde, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
-
+        var p = Govde;
         for (int i = 0; i < 8; i++)
         {
-            var a = Atanan(i);
-            bool bos = a.Eylem == "Yok";
-            Color renk = i == secili ? Gosterge.Yesil : i == uzerinde ? Color.FromArgb(170, 182, 177) : bos ? Color.FromArgb(62, 71, 68) : Color.FromArgb(105, 118, 113);
-            using var boya = new SolidBrush(renk);
-            using var sekil = Yuvarlak(Bolge(i), i < 4 ? 6 : 10);
-            g.FillPath(boya, sekil);
+            int bolge = i;
+            var a = Atanan(i); bool bos = a.Eylem == "Yok", sec = i == secili;
+            var r = Bolge(i); var dokun = r; dokun.Inflate(13, 13);
+            if (sec) { var hale = r; hale.Inflate(3, 3); Dolgu(g, hale, 99, Color.FromArgb(46, Gosterge.Yesil)); }
+            Dolgu(g, r, 99, sec ? Gosterge.Yesil : dokun.Contains(fare) ? Beyaz(210) : bos ? Beyaz(34) : Beyaz(112));
+            alanlar.Add((dokun, () => Sec(bolge)));
+            if (bos) continue;      // boş bölgeye etiket yok: ekranda yalnızca atanmış olanlar yazar
 
-            using var metin = new SolidBrush(i == secili ? Gosterge.Yesil : bos ? Color.FromArgb(110, 120, 116) : Color.FromArgb(215, 224, 220));
-            string ad = bos ? "boş" : a.Kisa();
-            var p = Govde; float yarim = p.Width / 2 - 50;
+            using var boya = new SolidBrush(sec ? Gosterge.Yesil : Acik);
+            string ad = a.Kisa();
             switch (i)
             {
-                case 0: Dondur(g, p.X - 20, p.Y + p.Height / 2, -90, () => g.DrawString(ad, yazi, metin, new RectangleF(-p.Height / 2, -11, p.Height, 22), orta)); break;
-                case 1: Dondur(g, p.Right + 20, p.Y + p.Height / 2, 90, () => g.DrawString(ad, yazi, metin, new RectangleF(-p.Height / 2, -11, p.Height, 22), orta)); break;
-                case 2: g.DrawString(ad, yazi, metin, new RectangleF(p.X, p.Y - 31, p.Width, 22), orta); break;
-                case 3: g.DrawString(ad, yazi, metin, new RectangleF(p.X, p.Bottom + 9, p.Width, 22), orta); break;
+                case 0: Dondur(g, p.X - 22, p.Y + p.Height / 2, -90, () => g.DrawString(ad, Kalin, boya, new RectangleF(-p.Height / 2, -11, p.Height, 22), Orta)); break;
+                case 1: Dondur(g, p.Right + 22, p.Y + p.Height / 2, 90, () => g.DrawString(ad, Kalin, boya, new RectangleF(-p.Height / 2, -11, p.Height, 22), Orta)); break;
+                case 2: g.DrawString(ad, Kalin, boya, new RectangleF(p.X, p.Y - 32, p.Width, 22), Orta); break;
+                case 3: g.DrawString(ad, Kalin, boya, new RectangleF(p.X, p.Bottom + 10, p.Width, 22), Orta); break;
                 default:
-                    var r = new RectangleF(i % 2 == 0 ? p.X + 48 : p.X + p.Width / 2 + 2, i < 6 ? p.Y + 25 : p.Bottom - 43, yarim, 18);
-                    g.DrawString(ad, kucuk, metin, r, i % 2 == 0 ? sol : sag);
+                    var etiket = new RectangleF(i % 2 == 0 ? p.X + 28 : p.X + p.Width / 2, i < 6 ? p.Y + 22 : p.Bottom - 40, p.Width / 2 - 28, 18);
+                    g.DrawString(ad, Kucuk, boya, etiket, i % 2 == 0 ? Sol : Sag);
                     break;
             }
         }
+    }
+
+    void GenelCiz(Graphics g)
+    {
+        Dolgu(g, new RectangleF(36, 304, 400, 1), 0, Beyaz(18));
+        Bolme(g, "Hassasiyet", 324, [(1.0, "Düşük"), (1.5, "Orta"), (2.0, "Yüksek"), (3.0, "Çok yüksek")], ayar.Hassasiyet, v => ayar.Hassasiyet = v);
+        Bolme(g, "Kenar genişliği", 360, [(0.05, "Dar"), (0.08, "Orta"), (0.12, "Geniş")], ayar.KenarGenisligi, v => ayar.KenarGenisligi = v);
+        Anahtar(g, 36, 412, "Hareketler etkin", ayar.Etkin, () => { ayar.Etkin = !ayar.Etkin; degisti(); });
+        Anahtar(g, 226, 412, "Windows ile başlat", baslat, BaslatDegistir);
+    }
+
+    /// Yan yana seçenekler; seçili olan hap içinde.
+    void Bolme<T>(Graphics g, string ad, float y, (T Deger, string Ad)[] secenekler, T simdiki, Action<T> koy)
+    {
+        using var soluk = new SolidBrush(Soluk);
+        g.DrawString(ad, Metin, soluk, new RectangleF(36, y, 112, 26), Sol);
+        float x = 148;
+        foreach (var (deger, metin) in secenekler)
+        {
+            var r = new RectangleF(x, y, g.MeasureString(metin, Metin).Width + 18, 26);
+            bool sec = Equals(deger, simdiki);
+            if (sec) Dolgu(g, r, 13, Beyaz(30));
+            using var boya = new SolidBrush(sec ? Color.White : r.Contains(fare) ? Acik : Soluk);
+            g.DrawString(metin, Metin, boya, r, Orta);
+            alanlar.Add((r, () => { koy(deger); degisti(); }));
+            x += r.Width + 2;
+        }
+    }
+
+    void Anahtar(Graphics g, float x, float y, string ad, bool acik, Action degistir)
+    {
+        var ray = new RectangleF(x, y, 34, 20);
+        Dolgu(g, ray, 10, acik ? Gosterge.Yesil : Beyaz(46));
+        Dolgu(g, new RectangleF(acik ? ray.Right - 17 : ray.X + 3, y + 3, 14, 14), 7, acik ? Zemin : Beyaz(210));
+        var yazi = new RectangleF(x + 44, y - 3, g.MeasureString(ad, Metin).Width + 4, 26);
+        using var boya = new SolidBrush(acik ? Acik : Soluk);
+        g.DrawString(ad, Metin, boya, yazi, Sol);
+        alanlar.Add((RectangleF.Union(ray, yazi), degistir));
+    }
+
+    void ListeCiz(Graphics g)
+    {
+        using var beyaz = new SolidBrush(Color.White); using var soluk = new SolidBrush(Soluk); using var acik = new SolidBrush(Acik); using var yesil = new SolidBrush(Gosterge.Yesil);
+        g.DrawString(Adlar[secili], Baslik, beyaz, new RectangleF(Liste.X - 2, 30, Liste.Width, 34), Sol);
+        g.DrawString(secili < 4 ? "Kenar boyunca kaydırınca" : "İki kez dokununca", Metin, soluk, new RectangleF(Liste.X, 64, Liste.Width, 22), Sol);
+
+        var s = Secenekler;
+        for (int k = 0; k < s.Length; k++)
+        {
+            string kod = s[k].Kod;
+            var r = Liste with { Y = SatirY + k * SatirAdim };
+            bool sec = Atanan(secili).Eylem == kod;
+            if (sec) Dolgu(g, r, 9, Beyaz(22)); else if (r.Contains(fare)) Dolgu(g, r, 9, Beyaz(11));
+            g.DrawString(s[k].Simge, Simge, sec ? yesil : soluk, new RectangleF(r.X + 6, r.Y + 1, 32, r.Height), Orta);
+            g.DrawString(s[k].Ad, Metin, sec ? beyaz : acik, new RectangleF(r.X + 44, r.Y, r.Width - 80, r.Height), Sol);
+            if (sec) g.DrawString("\uE73E", Simge, yesil, new RectangleF(r.Right - 36, r.Y + 1, 30, r.Height), Orta);
+            alanlar.Add((r, () => EylemSec(kod)));
+        }
+
+        if (Atanan(secili).Eylem != "Ac") return;
+        var kutu = HedefKutusu;
+        Dolgu(g, kutu, 9, Kutu);
+        var dugme = new RectangleF(kutu.Right - 38, kutu.Y, 38, kutu.Height);
+        g.DrawString("\uE8E5", Simge, dugme.Contains(fare) ? beyaz : soluk, dugme, Orta);     // dosya seç
+        alanlar.Add((dugme, Gozat));
+    }
+
+    static Color Beyaz(int alfa) => Color.FromArgb(alfa, 255, 255, 255);
+
+    static void Dolgu(Graphics g, RectangleF r, float yaricap, Color renk)
+    {
+        using var boya = new SolidBrush(renk);
+        if (yaricap <= 0) { g.FillRectangle(boya, r); return; }
+        using var yol = Yuvarlak(r, yaricap);
+        g.FillPath(boya, yol);
     }
 
     static void Dondur(Graphics g, float x, float y, float aci, Action ciz)
@@ -187,4 +272,6 @@ sealed class Ayarlar : Form
         p.CloseFigure();
         return p;
     }
+
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int ozellik, ref int deger, int boy);
 }

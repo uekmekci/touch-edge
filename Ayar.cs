@@ -4,19 +4,19 @@ namespace Kenar;
 
 static class Eylem
 {
-    /// Surekli: parmak kaydıkça değişir, yalnızca kenarlara atanır. Diğerleri bir kez tetiklenir.
-    public static readonly (string Kod, string Ad, bool Surekli)[] Hepsi =
+    /// Yer: 'K' yalnızca kenar (kaydırmalı), 'O' yalnızca köşe, 'H' her ikisi (bir kez tetiklenir). Simge: Segoe Fluent Icons.
+    public static readonly (string Kod, string Ad, string Simge, char Yer)[] Hepsi =
     [
-        ("Yok", "Hiçbiri", false),
-        ("Ses", "Ses düzeyi", true),
-        ("Parlaklik", "Ekran parlaklığı", true),
-        ("Parca", "Parça değiştir", true),
-        ("Pencere", "Pencere değiştir", true),
-        ("SesiKapat", "Sesi kapat / aç", false),
-        ("OynatDuraklat", "Oynat / Duraklat", false),
-        ("Sonraki", "Sonraki parça", false),
-        ("Onceki", "Önceki parça", false),
-        ("Ac", "Program veya bağlantı aç", false),
+        ("Yok", "Hiçbiri", "\uE738", 'H'),
+        ("Ses", "Ses düzeyi", "\uE767", 'K'),
+        ("Parlaklik", "Ekran parlaklığı", "\uE706", 'K'),
+        ("Parca", "Parça değiştir", "\uE8D6", 'K'),
+        ("Pencere", "Pencere değiştir", "\uE7C4", 'K'),
+        ("SesiKapat", "Sesi kapat / aç", "\uE74F", 'H'),
+        ("OynatDuraklat", "Oynat / Duraklat", "\uE768", 'H'),
+        ("Sonraki", "Sonraki parça", "\uE893", 'O'),
+        ("Onceki", "Önceki parça", "\uE892", 'O'),
+        ("Ac", "Program veya bağlantı aç", "\uE8A7", 'H'),
     ];
 }
 

@@ -9,6 +9,7 @@ static class Program
     [STAThread]
     static int Main(string[] arg)
     {
+        ApplicationConfiguration.Initialize();
         Application.SetColorMode(SystemColorMode.Dark);
         if (arg.Contains("--test")) return Hareket.Sina();
         if (arg.Contains("--tani")) return Tani(arg.LastOrDefault(a => a.EndsWith(".png")));
@@ -18,7 +19,6 @@ static class Program
         using var tek = new Mutex(true, "Kenar.TekKopya", out bool ilk);
         if (!ilk) { AllowSetForegroundWindow(-1); ac.Set(); return 0; }
 
-        ApplicationConfiguration.Initialize();
         var uygulama = new Uygulama(pencereAc: !arg.Contains("--arka"));   // --arka: Windows açılışında sessiz başla
         var arayuz = SynchronizationContext.Current!;
         ThreadPool.RegisterWaitForSingleObject(ac, (_, _) => arayuz.Post(_ => uygulama.AyarlariAc(), null), null, -1, false);
@@ -48,7 +48,6 @@ static class Program
         }
         hepsi.Save(png, ImageFormat.Png);
 
-        ApplicationConfiguration.Initialize();
         var ornek = new Ayar();
         ornek.Kenarlar[0] = new Atama("Ac") { Hedef = @"C:\Windows\notepad.exe" };
         ornek.Koseler[2] = new Atama("Ac") { Hedef = "https://github.com/uekmekci" };
