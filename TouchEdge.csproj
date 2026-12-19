@@ -11,7 +11,12 @@
     <AssemblyName>TouchEdge</AssemblyName>
     <RootNamespace>Kenar</RootNamespace>
     <Product>Touch Edge</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <SatelliteResourceLanguages>tr</SatelliteResourceLanguages>
+    <!-- Sürekli arka planda durduğu için bellek önce: sıkıştırılmış tek dosya derlemeleri belleğe açar
+         (boşta 126 MB yerine 54 MB), arka plan GC iş parçacığı ve PGO da gereksiz. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 </Project>

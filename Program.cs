@@ -125,12 +125,31 @@ sealed class Uygulama : ApplicationContext
         tepsi = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Touch Edge", ContextMenuStrip = menu, Visible = true };
         tepsi.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) AyarlariAc(); };
         if (pencereAc) AyarlariAc();
+        Sonra(5000, () => { if (pencere == null) Hafiflet(); });   // açılışa özgü bellek geri verilsin
+    }
+
+    /// Atık toplayıcıyı sıkıştırarak çalıştırır ve boşta kalan belleği Windows'a geri verir.
+    static void Hafiflet()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, -1, -1);
+    }
+
+    static void Sonra(int ms, Action is_)
+    {
+        var z = new System.Windows.Forms.Timer { Interval = ms };
+        z.Tick += (_, _) => { z.Dispose(); is_(); };
+        z.Start();
     }
 
     public void AyarlariAc()
     {
         if (pencere == null || pencere.IsDisposed)
+        {
             pencere = new Ayarlar(ayar, () => { hareket.KenarGenisligi = ayar.KenarGenisligi; ayar.Kaydet(); });
+            // Kapanınca pencere, program listesi ve simgeler bellekte kalmasın (form, FormClosed'dan sonra atılır: biraz bekle).
+            pencere.FormClosed += (_, _) => { pencere = null; Uygulamalar.Bosalt(); Sonra(1000, () => { if (pencere == null) Hafiflet(); }); };
+        }
         pencere.Show();
         if (pencere.WindowState == FormWindowState.Minimized) pencere.WindowState = FormWindowState.Normal;
         pencere.Activate();
@@ -250,4 +269,5 @@ sealed class Uygulama : ApplicationContext
     [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int kod, IntPtr w, IntPtr l);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string? ad);
+    [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr islem, nint min, nint max);
 }

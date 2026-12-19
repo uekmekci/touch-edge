@@ -10,7 +10,7 @@ Slide a finger up the right edge of the touchpad and the volume goes up. Slide a
 
 ## Download
 
-**[Download TouchEdge.exe](https://github.com/uekmekci/touch-edge/releases/latest/download/TouchEdge.exe)** (about 56 MB)
+**[Download TouchEdge.exe](https://github.com/uekmekci/touch-edge/releases/latest/download/TouchEdge.exe)** (about 134 MB)
 
 There is no installer. Put the file in any folder and double-click it. You do not need to install .NET or anything else.
 
@@ -114,7 +114,7 @@ Touch Edge does not connect to the internet and does not collect or send any dat
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). There are no other dependencies.
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o yayin
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o yayin
 ```
 
 The result is `yayin\TouchEdge.exe`. Two checks that help during development:

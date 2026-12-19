@@ -24,6 +24,14 @@ static class Uygulamalar
         return liste = l.OrderBy(a => a.Item1, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    /// Ayarlar penceresi kapanınca listeyi ve simgeleri bırakır; yeniden açılınca baştan okunur.
+    public static void Bosalt()
+    {
+        liste = null;
+        foreach (var b in simgeler.Values) b?.Dispose();
+        simgeler.Clear();
+    }
+
     /// Bir uygulamanın ya da dosyanın 48 piksellik simgesi; bağlantılar ve bulunamayanlar için null.
     public static Bitmap? Simge(string hedef)
     {

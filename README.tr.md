@@ -10,7 +10,7 @@ Parmağını dokunmatik yüzeyin sağ kenarında yukarı kaydır, ses açılsın
 
 ## İndir
 
-**[TouchEdge.exe'yi indir](https://github.com/uekmekci/touch-edge/releases/latest/download/TouchEdge.exe)** (yaklaşık 56 MB)
+**[TouchEdge.exe'yi indir](https://github.com/uekmekci/touch-edge/releases/latest/download/TouchEdge.exe)** (yaklaşık 134 MB)
 
 Kurulum yok. İndirdiğin dosyayı istediğin bir klasöre koy ve çift tıkla. Ayrıca .NET ya da başka bir şey kurman gerekmez.
 
@@ -114,7 +114,7 @@ Touch Edge internete bağlanmaz, hiçbir veri toplamaz ve göndermez. Dokunmatik
 [.NET 11 SDK](https://dotnet.microsoft.com/download) gerekir. Başka bağımlılık yoktur.
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o yayin
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o yayin
 ```
 
 Çıktı `yayin\TouchEdge.exe` olur. Geliştirirken işe yarayan iki denetim:
