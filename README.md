@@ -1,149 +1,148 @@
-# Kenar
+# Touch Edge
 
-Dizüstü bilgisayarının touchpad'inin kenarlarını ve köşelerini kısayola çeviren, ücretsiz ve açık kaynaklı bir Windows aracı.
+**English** | [Türkçe](README.tr.md)
 
-Parmağını touchpad'in sağ kenarında yukarı kaydır, ses açılsın. Sol kenarda kaydır, ekran parlaklığı değişsin. Bir köşeye iki kez dokun, en sevdiğin program açılsın. Hangi kenarın ne yapacağına sen karar verirsin.
+A free, open-source Windows app that turns the edges and corners of your laptop's touchpad into shortcuts.
 
-![Ayarlar penceresi](docs/ayarlar.png)
+Slide a finger up the right edge of the touchpad and the volume goes up. Slide along the left edge and the screen gets brighter. Double-tap a corner and your favorite app opens. You decide what each edge and corner does.
 
-*English summary is [at the bottom](#english).*
+![Settings window](docs/settings-en.png)
 
-## İndir
+## Download
 
-**[Kenar.exe'yi indir](https://github.com/uekmekci/kenar/releases/latest/download/Kenar.exe)** (yaklaşık 56 MB)
+**[Download TouchEdge.exe](https://github.com/uekmekci/touch-edge/releases/latest/download/TouchEdge.exe)** (about 56 MB)
 
-Kurulum yok. İndirdiğin dosyayı istediğin bir klasöre koy ve çift tıkla. Ayrıca .NET ya da başka bir şey kurman gerekmez.
+There is no installer. Put the file in any folder and double-click it. You do not need to install .NET or anything else.
 
-> **İlk açılışta mavi "Windows kişisel bilgisayarınızı korudu" uyarısı çıkabilir.** Program dijital olarak imzalı olmadığı için Windows tanımıyor. "Ek bilgi"ye, sonra "Yine de çalıştır"a tıkla. Kaynak kodun tamamı bu sayfada; istersen kendin derleyebilirsin.
+> **Windows may show a blue "Windows protected your PC" warning on first launch.** The app is not code-signed, so Windows does not recognize it. Click "More info", then "Run anyway". The full source code is on this page, and you can build it yourself.
 
-## Gerekenler
+## Requirements
 
-- Windows 10 (sürüm 2004 ve sonrası) ya da Windows 11, 64 bit
-- **Precision Touchpad** (hassas dokunmatik yüzey). Son yıllarda üretilen dizüstülerin neredeyse hepsinde var. Emin değilsen: Ayarlar > Bluetooth ve cihazlar > Dokunmatik yüzey sayfasında hareket ayarları görünüyorsa seninki de öyledir.
+- Windows 10 (version 2004 or later) or Windows 11, 64-bit
+- A **Precision Touchpad**. Almost every laptop made in recent years has one. If you are not sure: open Settings > Bluetooth & devices > Touchpad. If you see gesture settings there, you have one.
 
-Harici fareyle ya da masaüstü bilgisayarda bir işe yaramaz; yalnızca touchpad içindir.
+Touch Edge does nothing for an external mouse or a desktop PC. It is for touchpads only.
 
-## Ne yapar
+## What it does
 
-Touchpad'in dört kenarı ve dört köşesi vardır. Her birine ayrı bir eylem atanır.
+A touchpad has four edges and four corners. Each one gets its own action.
 
-**Kenarlar** tek parmakla, kenar boyunca kaydırılır:
+**Edges** respond to one finger sliding along them:
 
-| Eylem | Ne olur |
+| Action | What happens |
 |---|---|
-| Ses düzeyi | Kaydırdıkça ses açılır ya da kısılır |
-| Ekran parlaklığı | Dizüstü ekranının, destekliyorsa harici monitörün parlaklığı değişir |
-| Parça değiştir | İleri kaydır: sonraki şarkı. Geri kaydır: önceki şarkı |
-| Pencere değiştir | Açık pencereler arasında gezinirsin (Alt+Tab gibi); parmağını kaldırınca seçili pencere öne gelir |
+| Volume | The volume follows your finger |
+| Screen brightness | Changes the brightness of the laptop screen, or of an external monitor that supports it |
+| Change track | Slide forward for the next song, back for the previous one |
+| Switch windows | Moves through your open windows like Alt+Tab; lift your finger to bring the selected window to the front |
 
-**Köşeler** iki kez dokunularak tetiklenir. Köşelere ve istersen kenarlara şunlar atanabilir:
+**Corners** respond to a double tap. Corners, and edges if you like, can do these:
 
-| Eylem | Ne olur |
+| Action | What happens |
 |---|---|
-| Sesi kapat / aç | Ses kapanır, yeniden yapınca açılır |
-| Oynat / Duraklat | Çalan müzik ya da video durur, devam eder |
-| Sonraki / Önceki parça | Şarkı değişir |
-| Program veya bağlantı aç | Seçtiğin program, dosya ya da internet adresi açılır |
+| Mute / unmute | Turns the sound off, and on again the next time |
+| Play / Pause | Pauses or resumes the music or video that is playing |
+| Next / Previous track | Changes the song |
+| Open app or link | Opens an app, a file or a web address you choose |
 
-Her eylemde ekranın üstünde kısa bir gösterge belirir:
+A small indicator appears at the top of the screen for each action:
 
-![Ekran göstergesi](docs/gosterge.png)
+![On-screen indicator](docs/osd.png)
 
-### Varsayılan düzen
+### Default layout
 
-| Bölge | Eylem |
+| Zone | Action |
 |---|---|
-| Sağ kenar | Ses düzeyi |
-| Sol kenar | Ekran parlaklığı |
-| Üst kenar | Pencere değiştir |
-| Alt kenar | Parça değiştir |
-| Sağ üst köşe | Sesi kapat / aç |
-| Diğer köşeler | Boş |
+| Right edge | Volume |
+| Left edge | Screen brightness |
+| Top edge | Switch windows |
+| Bottom edge | Change track |
+| Top-right corner | Mute / unmute |
+| Other corners | Nothing |
 
-## Nasıl ayarlanır
+## Setting it up
 
-Program açıldığında ayarlar penceresi gelir. Sonradan açmak için saatin yanındaki Kenar simgesine tıkla ya da Kenar.exe'yi yeniden çalıştır.
+The settings window opens when you start the app. To open it later, click the Touch Edge icon next to the clock, or run TouchEdge.exe again.
 
-1. Soldaki touchpad çiziminde bir kenara ya da köşeye tıkla.
-2. Sağdaki listeden o bölgenin yapacağı işi seç.
-3. "Program veya bağlantı aç"ı seçtiysen alttaki kutuya program yolunu ya da adresi yaz (örneğin `https://youtube.com`). Kutunun sağındaki simgeyle programı dosyalardan da seçebilirsin.
+1. Click an edge or a corner on the touchpad drawing on the left.
+2. Pick what it should do from the list on the right.
 
-Değişiklikler anında kaydedilir; "Tamam" düğmesi yoktur.
+Changes are saved immediately. There is no "OK" button.
 
-Pencerenin altındaki ayarlar:
+### Opening an app or a link
 
-- **Hassasiyet:** Aynı kaydırma mesafesinin sesi ya da parlaklığı ne kadar değiştireceği.
-- **Kenar genişliği:** Touchpad'in kenarından ne kadar içerisi "kenar" sayılsın. Yanlışlıkla tetikleniyorsa "Dar", zor tutturuyorsan "Geniş" seç.
-- **Hareketler etkin:** Programı kapatmadan hareketleri geçici olarak durdurur.
-- **Windows ile başlat:** Bilgisayar açıldığında Kenar sessizce arka planda başlar.
+When you pick "Open app or link", Touch Edge lists every app installed on your PC, the same list as "All apps" in the Start menu.
 
-Klavyeyle: sol/sağ ok bölge değiştirir, yukarı/aşağı ok eylem değiştirir, Esc pencereyi kapatır.
+![App picker](docs/picker-en.png)
 
-Pencereyi kapatmak programı kapatmaz. Tamamen kapatmak için saatin yanındaki simgeye sağ tıklayıp "Çıkış"ı seç.
+- **An installed app:** type a few letters to filter the list, then click the app.
+- **A link:** type or paste the address (for example `https://youtube.com`) and click the "Open:" row that appears at the top.
+- **An app that is not in the list** (a portable app with no installer, a script, a document): click "Not listed? Browse for a file…" at the bottom and choose the file.
 
-## Bilinmesi gerekenler
+### Other settings
 
-- Kenarda kaydırırken fare imleci yerinde durur. Parmağını kenardan içeri doğru çekersen birkaç milimetre sonra imleç yeniden hareket eder; yani kenardan başlayan normal fare hareketlerin bozulmaz.
-- Touchpad'e iki parmakla dokunmak ya da basarak tıklamak hareketi iptal eder.
-- Yönetici olarak çalışan bir pencere (örneğin Görev Yöneticisi) öndeyken hareketler algılanmayabilir. Bu bir Windows kısıtlamasıdır.
-- Harici monitör parlaklığı için monitörün DDC/CI desteklemesi ve bu özelliğin monitör menüsünde açık olması gerekir. Parlaklık, fare imlecinin bulunduğu ekrana uygulanır.
-- Klavye ışığı ayarı yoktur; Windows'ta bunun tüm markalarda çalışan ortak bir yolu bulunmuyor.
+- **Sensitivity:** how much the volume or brightness changes for the same finger travel.
+- **Edge width:** how far in from the rim still counts as the edge. Choose "Narrow" if actions trigger by accident, "Wide" if the edge is hard to hit.
+- **Language:** Turkish or English. The app starts in the language of your Windows.
+- **Gestures on:** pauses all gestures without quitting the app.
+- **Start with Windows:** Touch Edge starts quietly in the background when you sign in.
 
-## Kaldırma
+Keyboard: left/right arrows change the zone, up/down arrows change the action, Esc closes the window.
 
-1. Ayarlar penceresinde "Windows ile başlat"ı kapat.
-2. Saatin yanındaki simgeye sağ tıklayıp "Çıkış" de.
-3. Kenar.exe'yi sil. Ayarların da silinsin istersen `%APPDATA%\Kenar` klasörünü sil.
+Closing the window does not quit the app. To quit, right-click the icon next to the clock and choose "Quit".
 
-## Gizlilik
+## Good to know
 
-Kenar internete bağlanmaz, hiçbir veri toplamaz ve göndermez. Touchpad verisi yalnızca hareketi tanımak için o an bellekte işlenir. Diske yazılan tek şey kendi ayar dosyasıdır.
+- The mouse pointer stays still while you slide along an edge. If you move your finger inward, away from the edge, the pointer starts moving again after a few millimeters, so ordinary pointer movements that begin at an edge still work.
+- Touching with two fingers, or pressing the touchpad down to click, cancels the gesture.
+- Gestures may not be detected while a window that runs as administrator (Task Manager, for example) is in front. This is a Windows restriction.
+- External monitor brightness needs a monitor that supports DDC/CI, with that option enabled in the monitor's own menu. Brightness is applied to the screen the mouse pointer is on.
+- There is no keyboard backlight control. Windows has no common way to do it that works across laptop brands.
 
-## Kaynaktan derleme
+## Uninstalling
 
-[.NET 11 SDK](https://dotnet.microsoft.com/download) gerekir. Başka bağımlılık yoktur.
+1. Turn off "Start with Windows" in the settings window.
+2. Right-click the icon next to the clock and choose "Quit".
+3. Delete TouchEdge.exe. To remove your settings too, delete the `%APPDATA%\TouchEdge` folder.
+
+## Privacy
+
+Touch Edge does not connect to the internet and does not collect or send any data. Touchpad data is processed in memory only to recognize the gesture. The only thing written to disk is its own settings file.
+
+## Building from source
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download). There are no other dependencies.
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o yayin
 ```
 
-Çıktı `yayin\Kenar.exe` olur. Geliştirirken işe yarayan iki denetim:
+The result is `yayin\TouchEdge.exe`. Two checks that help during development:
 
 ```powershell
 dotnet build -c Release
-dotnet bin\Release\net11.0-windows10.0.19041.0\Kenar.dll --test   # hareket tanıma mantığı
-dotnet bin\Release\net11.0-windows10.0.19041.0\Kenar.dll --tani   # touchpad, ses ve parlaklık erişimini yoklar
+dotnet bin\Release\net11.0-windows10.0.19041.0\TouchEdge.dll --test   # gesture recognition logic
+dotnet bin\Release\net11.0-windows10.0.19041.0\TouchEdge.dll --tani   # probes touchpad, volume and brightness access
 ```
 
-| Dosya | İçerik |
+The code uses Turkish names. A map of the files:
+
+| File | Contents |
 |---|---|
-| `Dokunmatik.cs` | Touchpad'in ham HID verisini okur |
-| `Hareket.cs` | Kenar kaydırma ve köşe dokunuşlarını tanır |
-| `Eylemler.cs` | Ses, parlaklık ve medya denetimi |
-| `Gosterge.cs` | Ekran göstergesi |
-| `Ayarlar.cs`, `Ayar.cs` | Ayarlar penceresi ve ayar dosyası |
-| `Program.cs` | Başlangıç, tepsi simgesi, hareketleri eylemlere bağlama |
+| `Dokunmatik.cs` | Reads raw HID data from the touchpad |
+| `Hareket.cs` | Recognizes edge slides and corner taps |
+| `Eylemler.cs` | Volume, brightness and media control |
+| `Uygulamalar.cs` | Installed app list and app icons |
+| `Gosterge.cs` | On-screen indicator |
+| `Ayarlar.cs`, `Ayar.cs` | Settings window, settings file, the two languages |
+| `Program.cs` | Startup, tray icon, wiring gestures to actions |
 
-## Katkı ve sorun bildirme
+## Contributing and reporting problems
 
-Bir hata bulduysan ya da önerin varsa [Issues](https://github.com/uekmekci/kenar/issues) sayfasından yaz. Touchpad'in tanınmıyorsa dizüstünün marka ve modelini eklersen yardımcı olur.
+Found a bug or have an idea? Write to the [Issues](https://github.com/uekmekci/touch-edge/issues) page. If your touchpad is not recognized, the make and model of your laptop helps.
 
-Fikir, Mac için yapılmış Brink adlı araçtan esinlenmiştir; Kenar ondan bağımsız, sıfırdan yazılmış bir Windows uygulamasıdır.
+The idea was inspired by Brink, a tool for the Mac. Touch Edge is an independent Windows app written from scratch.
 
-## Lisans
+## License
 
-[MIT](LICENSE). Dilediğin gibi kullanabilir, değiştirebilir ve dağıtabilirsin.
-
----
-
-## English
-
-**Kenar** ("edge" in Turkish) is a free, open-source Windows tray app that turns the edges and corners of your laptop's touchpad into shortcuts.
-
-- Slide one finger along an edge: volume, screen brightness, next/previous track, or window switching.
-- Double-tap a corner: mute, play/pause, next/previous track, or open any program, file or link.
-- Every edge and corner is configurable from a single settings window.
-
-**[Download Kenar.exe](https://github.com/uekmekci/kenar/releases/latest/download/Kenar.exe)**, put it anywhere and run it. No installer, nothing else to install. Windows SmartScreen may warn on first launch because the file is not code-signed: choose "More info", then "Run anyway".
-
-Requires 64-bit Windows 10 (2004+) or Windows 11 and a Precision Touchpad. The interface is in Turkish. Kenar makes no network connections and collects no data. Licensed under [MIT](LICENSE).
+[MIT](LICENSE). Use it, change it and share it as you like.

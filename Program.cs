@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using static Kenar.Dil;
 
 namespace Kenar;
 
@@ -12,11 +13,11 @@ static class Program
         ApplicationConfiguration.Initialize();
         Application.SetColorMode(SystemColorMode.Dark);
         if (arg.Contains("--test")) return Hareket.Sina();
-        if (arg.Contains("--tani")) return Tani(arg.LastOrDefault(a => a.EndsWith(".png")));
+        if (arg.Contains("--tani")) return Tani(arg.LastOrDefault(a => a.EndsWith(".png")), arg.Contains("en") ? "en" : "tr");
 
         // İkinci kez açılırsa yeni kopya başlamaz, çalışan kopyanın ayarlar penceresi öne gelir.
-        using var ac = new EventWaitHandle(false, EventResetMode.AutoReset, "Kenar.AyarlariAc");
-        using var tek = new Mutex(true, "Kenar.TekKopya", out bool ilk);
+        using var ac = new EventWaitHandle(false, EventResetMode.AutoReset, "TouchEdge.AyarlariAc");
+        using var tek = new Mutex(true, "TouchEdge.TekKopya", out bool ilk);
         if (!ilk) { AllowSetForegroundWindow(-1); ac.Set(); return 0; }
 
         var uygulama = new Uygulama(pencereAc: !arg.Contains("--arka"));   // --arka: Windows açılışında sessiz başla
@@ -26,9 +27,10 @@ static class Program
         return 0;
     }
 
-    /// Donanımı dokunmadan yoklar: `dotnet Kenar.dll --tani [gosterge.png]` (yanına ayarlar penceresinin görüntüsünü de yazar)
-    static int Tani(string? png)
+    /// Donanımı dokunmadan yoklar: `dotnet TouchEdge.dll --tani [gosterge.png] [en]` (yanına pencere görüntülerini de yazar)
+    static int Tani(string? png, string dil)
     {
+        Kur(dil);
         foreach (var s in Dokunmatik.Tani()) Console.WriteLine(s);
         try { Console.WriteLine($"ses: %{Ses.Duzey * 100:0}, sessiz: {Ses.Sessiz}"); } catch (Exception e) { Console.WriteLine("ses okunamadı: " + e.Message); }
         int p = Parlaklik.Oku();
@@ -39,7 +41,7 @@ static class Program
 
         using var b1 = Gosterge.Resim(2, "\uE767", .51, "", Gosterge.Yesil);
         using var b2 = Gosterge.Resim(2, "\uE706", .17, "", Gosterge.Kehribar);
-        using var b3 = Gosterge.Resim(2, "\uE893", -1, "Uzun bir şarkı adı burada kesilmeli · Sanatçı", Gosterge.Yesil);
+        using var b3 = Gosterge.Resim(2, "\uE893", -1, "Midnight City · M83", Gosterge.Yesil);
         using var hepsi = new Bitmap(b1.Width + 40, b1.Height * 3 + 80);
         using (var c = Graphics.FromImage(hepsi))
         {
@@ -49,14 +51,25 @@ static class Program
         hepsi.Save(png, ImageFormat.Png);
 
         var ornek = new Ayar();
-        ornek.Kenarlar[0] = new Atama("Ac") { Hedef = @"C:\Windows\notepad.exe" };
-        ornek.Koseler[2] = new Atama("Ac") { Hedef = "https://github.com/uekmekci" };
+        var uygulamalar = Uygulamalar.Liste();
+        Console.WriteLine($"kurulu program: {uygulamalar.Count}");
+        // Belge görüntülerinde bu bilgisayarın program listesi görünmesin: yalnızca Windows'un kendi programları (System32).
+        uygulamalar.RemoveAll(u => !u.Hedef.Contains("{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}"));
+        var paint = uygulamalar.Find(u => u.Ad == "Paint");
+        ornek.Koseler[2] = new Atama("Ac") { Ad = paint.Ad ?? "", Hedef = paint.Hedef ?? "" };
+        ornek.Koseler[0] = new Atama("Ac") { Hedef = "https://youtube.com" };
         using var pencere = new Ayarlar(ornek, () => { }) { TopMost = true };
-        pencere.Show(); pencere.Sec(0);
-        for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(30); }
-        using var goruntu = new Bitmap(pencere.ClientSize.Width, pencere.ClientSize.Height);
-        using (var c = Graphics.FromImage(goruntu)) c.CopyFromScreen(pencere.PointToScreen(Point.Empty), Point.Empty, goruntu.Size);
-        goruntu.Save(Path.ChangeExtension(png, null) + "-ayarlar.png", ImageFormat.Png);
+        pencere.Show();
+        void Cek(string ek)
+        {
+            for (int i = 0; i < 20; i++) { Application.DoEvents(); Thread.Sleep(30); }
+            using var goruntu = new Bitmap(pencere.ClientSize.Width, pencere.ClientSize.Height);
+            using (var c = Graphics.FromImage(goruntu)) c.CopyFromScreen(pencere.PointToScreen(Point.Empty), Point.Empty, goruntu.Size);
+            goruntu.Save(Path.ChangeExtension(png, null) + ek, ImageFormat.Png);
+        }
+        pencere.Sec(1); Cek("-ayarlar.png");
+        pencere.Sec(6); Cek("-hedef.png");
+        pencere.SeciciAc(); Cek("-secici.png");
         return 0;
     }
 
@@ -80,6 +93,7 @@ sealed class Uygulama : ApplicationContext
 
     public Uygulama(bool pencereAc)
     {
+        Kur(ayar.Dil);
         hareket.KenarGenisligi = ayar.KenarGenisligi;
         hareket.Basladi += Basladi;
         hareket.Kaydi += Kaydi;
@@ -96,14 +110,19 @@ sealed class Uygulama : ApplicationContext
         kancaKol = SetWindowsHookEx(14 /* WH_MOUSE_LL */, kanca, GetModuleHandle(null), 0);
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Ayarlar…", null, (_, _) => AyarlariAc());
-        var etkin = new ToolStripMenuItem("Hareketler etkin") { CheckOnClick = true };
+        var ayarlar = menu.Items.Add("", null, (_, _) => AyarlariAc());
+        var etkin = new ToolStripMenuItem { CheckOnClick = true };
         etkin.Click += (_, _) => { ayar.Etkin = etkin.Checked; ayar.Kaydet(); };
-        menu.Opening += (_, _) => etkin.Checked = ayar.Etkin;
         menu.Items.Add(etkin);
-        menu.Items.Add("Çıkış", null, (_, _) => { tepsi!.Visible = false; UnhookWindowsHookEx(kancaKol); ExitThread(); });
+        var cikis = menu.Items.Add("", null, (_, _) => { tepsi!.Visible = false; UnhookWindowsHookEx(kancaKol); ExitThread(); });
+        // Dil ayarlar penceresinden değişebilir: metinler menü her açıldığında yazılır.
+        menu.Opening += (_, _) =>
+        {
+            etkin.Checked = ayar.Etkin;
+            (ayarlar.Text, etkin.Text, cikis.Text) = (T("Ayarlar…", "Settings…"), T("Hareketler etkin", "Gestures on"), T("Çıkış", "Quit"));
+        };
 
-        tepsi = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Kenar", ContextMenuStrip = menu, Visible = true };
+        tepsi = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Touch Edge", ContextMenuStrip = menu, Visible = true };
         tepsi.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) AyarlariAc(); };
         if (pencereAc) AyarlariAc();
     }
@@ -182,11 +201,11 @@ sealed class Uygulama : ApplicationContext
         {
             case "SesiKapat":
                 bool s = Ses.Sessiz = !Ses.Sessiz;
-                gosterge.Goster(s ? "\uE74F" : "\uE767", -1, s ? "Sessiz" : "Ses açık", s ? Color.Silver : Gosterge.Yesil);
+                gosterge.Goster(s ? "\uE74F" : "\uE767", -1, s ? T("Sessiz", "Muted") : T("Ses açık", "Sound on"), s ? Color.Silver : Gosterge.Yesil);
                 break;
-            case "OynatDuraklat": Medya.Tus(Medya.OynatDuraklat); gosterge.Goster("\uE768", -1, "Oynat / Duraklat", Gosterge.Yesil); break;
-            case "Sonraki": Medya.Tus(Medya.Sonraki); CalaniGoster("\uE893", "Sonraki parça"); break;
-            case "Onceki": Medya.Tus(Medya.Onceki); CalaniGoster("\uE892", "Önceki parça"); break;
+            case "OynatDuraklat": Medya.Tus(Medya.OynatDuraklat); gosterge.Goster("\uE768", -1, T("Oynat / Duraklat", "Play / Pause"), Gosterge.Yesil); break;
+            case "Sonraki": Medya.Tus(Medya.Sonraki); CalaniGoster("\uE893", T("Sonraki parça", "Next track")); break;
+            case "Onceki": Medya.Tus(Medya.Onceki); CalaniGoster("\uE892", T("Önceki parça", "Previous track")); break;
             case "Ac":
                 // Kabuk açar: exe, kısayol, belge ya da bağlantı fark etmez.
                 try
@@ -194,7 +213,7 @@ sealed class Uygulama : ApplicationContext
                     Process.Start(new ProcessStartInfo(a.Hedef.Trim().Trim('"')) { UseShellExecute = true });
                     gosterge.Goster("\uE8A7", -1, a.Kisa(), Gosterge.Yesil);
                 }
-                catch { gosterge.Goster("\uE783", -1, "Açılamadı: " + a.Kisa(), Gosterge.Kehribar); }
+                catch { gosterge.Goster("\uE783", -1, T("Açılamadı: ", "Could not open: ") + a.Kisa(), Gosterge.Kehribar); }
                 break;
         }
     }

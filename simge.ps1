@@ -25,7 +25,7 @@ $pngler = foreach ($s in $boylar) {
     $c.Dispose()
     $m = New-Object System.IO.MemoryStream; $b.Save($m, [System.Drawing.Imaging.ImageFormat]::Png); , $m.ToArray()
 }
-$f = [System.IO.File]::Create((Join-Path $PSScriptRoot 'Kenar.ico')); $w = New-Object System.IO.BinaryWriter $f
+$f = [System.IO.File]::Create((Join-Path $PSScriptRoot 'TouchEdge.ico')); $w = New-Object System.IO.BinaryWriter $f
 $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$boylar.Count)
 $konum = 6 + 16 * $boylar.Count
 for ($i = 0; $i -lt $boylar.Count; $i++) {
